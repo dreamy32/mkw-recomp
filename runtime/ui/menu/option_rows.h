@@ -35,6 +35,12 @@ struct OptLook {
     // that is not the default is drawn bright with a dot of changed after its label, a default one dim.
     bool quiet;
     ImU32 changed;
+    // The border of the row under the cursor, in pixels at 1080 lines (it grows with the window); 0: 2 px at any size,
+    // as the in-game menu and the start screen's classic and racing looks draw it.
+    float ring;
+    // A choice's arrows on the row under the cursor; 0: select, the border's colour (a ring that is too pale for a
+    // small mark on a light row gives another one here).
+    ImU32 arrow_hot;
 };
 // The rows' look from now on; NULL: the in-game menu's. Kept by pointer: l must outlive the rows drawn with it.
 void opt_look(const OptLook *l);

@@ -34,6 +34,13 @@ void backdrop_free(void) {
 
 bool backdrop_has_picture(void) { return g_splash != nullptr; }
 
+bool backdrop_picture(ImDrawList *dl, float w, float h) {
+    if (!g_splash) return false;
+    float k = fmaxf(w / g_splash_w, h / g_splash_h), sw = g_splash_w * k, sh = g_splash_h * k;
+    dl->AddImage((ImTextureID)(intptr_t)g_splash, ImVec2((w - sw) / 2, (h - sh) / 2), ImVec2((w + sw) / 2, (h + sh) / 2));
+    return true;
+}
+
 // The logo's chequered flag (tools/build/icon.py) as the main page's picture: the cloth large, past the window's right
 // and lower edges, in the dark tones of the page, waving slowly. The checks are quads whose corners follow the wave;
 // the folds are lighter where the cloth faces up. Only the shape of the port's own logo: no art of the game.
@@ -76,12 +83,10 @@ static void flag(ImDrawList *dl, float w, float h) {
 void backdrop_draw(ImDrawList *dl, float w, float h, bool picture) {
     dl->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), LOOK_BG);
     if (!picture) return;
-    if (!g_splash) {
+    if (!backdrop_picture(dl, w, h)) {
         flag(dl, w, h);
         return;
     }
-    float k = fmaxf(w / g_splash_w, h / g_splash_h), sw = g_splash_w * k, sh = g_splash_h * k;
-    dl->AddImage((ImTextureID)(intptr_t)g_splash, ImVec2((w - sw) / 2, (h - sh) / 2), ImVec2((w + sw) / 2, (h + sh) / 2));
     ImU32 dark = IM_COL32(18, 21, 27, 235), none = IM_COL32(18, 21, 27, 0);
     dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(w * 0.62f, h), dark, none, none, dark);
     dl->AddRectFilledMultiColor(ImVec2(0, h * 0.75f), ImVec2(w, h), none, none, dark, dark);

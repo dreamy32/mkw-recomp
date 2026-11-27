@@ -36,6 +36,7 @@ static const OptLook kMenuLook = {
     IM_COL32(237, 194, 84, 255), IM_COL32(242, 168, 102, 255),                                    // group, warn
     9,                                                                                             // radius
     false, 0,                                                                                      // quiet, changed
+    0, 0,                                                                                          // ring, arrow_hot
 };
 static const OptLook *g_look = &kMenuLook;
 
@@ -152,6 +153,9 @@ void opt_end(void) {
     ImGui::PopID();
 }
 
+// The border of the row or cell under the cursor (OptLook::ring).
+static float select_width(void) { return g_look->ring > 0 ? fmaxf(2.0f, roundf(g_look->ring * g_scale)) : 2.0f; }
+
 // What a row shows besides its label.
 struct RowView {
     const char *value;   // right side; "" for none
@@ -217,14 +221,14 @@ static int row_text(const char *key, const char *label, UiTextId desc, const Row
     dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), sel ? g_look->fill_hot : g_look->fill, r);
     dl->AddRect(p, ImVec2(p.x + w, p.y + h),
                 sel ? (off ? g_look->select_off : g_look->select) : off ? g_look->border_off : g_look->border, r, 0,
-                sel ? 2.0f : 1.0f);
+                sel ? select_width() : 1.0f);
     float ty = p.y + fs * 0.25f, ny = p.y + fs * 1.3f;   // the label line and the note line under it
     float right = p.x + w - pad;                         // the value's right edge
     float value_left = right;
     if (v.arrows && v.value[0]) {   // < value >, drawn (the font has no arrow glyphs); a click on one steps
         float aw = fs * 0.42f, gap = fs * 0.55f, cy = ty + fs * 0.52f;
         float rx = right - aw, lx = rx - gap - ImGui::CalcTextSize(v.value).x - gap - aw;
-        ImU32 ac = off ? g_look->off : sel ? g_look->select : g_look->arrow;
+        ImU32 ac = off ? g_look->off : !sel ? g_look->arrow : g_look->arrow_hot ? g_look->arrow_hot : g_look->select;
         dl->AddTriangleFilled(ImVec2(lx, cy), ImVec2(lx + aw, cy - aw * 0.75f), ImVec2(lx + aw, cy + aw * 0.75f), ac);
         dl->AddTriangleFilled(ImVec2(rx + aw, cy), ImVec2(rx, cy - aw * 0.75f), ImVec2(rx, cy + aw * 0.75f), ac);
         if (clicked && !off) {
@@ -520,7 +524,7 @@ int opt_bind_row(const char *key, const char *label, UiTextId desc, const char *
                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false)))
             result = 10 + c;
         dl->AddRectFilled(a, b, sel ? g_look->fill_hot : g_look->fill, r);
-        dl->AddRect(a, b, sel ? g_look->select : g_look->border, r, 0, sel ? 2.0f : 1.0f);
+        dl->AddRect(a, b, sel ? g_look->select : g_look->border, r, 0, sel ? select_width() : 1.0f);
         if (!(g_icon[c].pad && pad_icon_draw(dl, ImVec2((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f), h * 0.8f, g_icon[c].pad,
                                              g_icon[c].kind)))
             fit_text(dl, a.x + pad, b.x - pad, a.y, h, g_look->value, t, true);

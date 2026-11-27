@@ -34,6 +34,9 @@
 // MKW_LAUNCHER_BACKUP=1 and MKW_LAUNCHER_UNDO=1 press the Tools page's Back up and Undo
 // update once (Undo confirmed too; MKW_LAUNCHER_UNDO=ask leaves its dialog open, for a shot). The last run's notice (launcher_lastrun.h) is read during a shot only with
 // MKW_LAUNCHER_LASTRUN=1.
+// MKW_LAUNCHER_INPUT=<frame>:<step>;... plays keys, pad buttons, the mouse and text and saves named frames
+// (launcher_script.cpp has the steps); MKW_LAUNCHER_HIDDEN=1 never shows the window; MKW_LAUNCHER_MAIN=1 opens on the
+// main page even without the game files. Together: the main page's input tested unattended, on Windows too.
 #include <SDL3/SDL.h>
 #include <ctype.h>
 #include <math.h>
@@ -56,6 +59,9 @@
 #include "ui/launcher/launcher_tools.h"
 #include "ui/launcher/launcher_browse.h"
 #include "ui/launcher/launcher_finddumps.h"
+#include "ui/launcher/launcher_home.h"
+#include "ui/launcher/launcher_race.h"
+#include "ui/launcher/launcher_script.h"
 #include "ui/launcher/launcher_lastrun.h"
 #include "ui/launcher/launcher_update.h"
 #include "ui/launcher/mods.h"
@@ -304,6 +310,13 @@ static void parse_test(void) {
     if (sc) opt_test_scroll((float)atof(sc + 1));
 }
 
+// The pages' palette for the skin and theme set now (launcher_look.h).
+static LookSet look_now(void) {
+    if (launcher_race_on()) return LOOK_SET_RACING;
+    if (!launcher_home_on()) return LOOK_SET_CLASSIC;
+    return launcher_home_dark() ? LOOK_SET_HOME_DARK : LOOK_SET_HOME_LIGHT;
+}
+
 static void restyle(float scale) {
     if (scale == L.scale && !menu_look_fonts_stale()) return;
     ImGui::GetStyle() = L.base_style;
@@ -374,12 +387,17 @@ static void text_fit(ImDrawList *dl, ImVec2 pos, float max_x, ImU32 col, const c
     ImGui::PopStyleColor();
 }
 
-// The controller's cursor around a drawn button, a little outside it.
+// The controller's cursor around a drawn button, a little outside it. The home look: its main page's ring, 3 px and
+// rounder.
 static void focus_ring(ImVec2 a, ImVec2 b) {
     float s = L.scale;
+    bool home = launcher_look_home();
     ImGui::GetWindowDrawList()->AddRect(ImVec2(a.x - 4 * s, a.y - 4 * s), ImVec2(b.x + 4 * s, b.y + 4 * s), LOOK_FOCUS,
-                                        6 * s, 0, 2 * s);
+                                        (home ? 12 : 6) * s, 0, (home ? 3 : 2) * s);
 }
+
+// The corners of a drawn card or row: r at 1080 lines; the home look's shapes are rounder (launcher_look_style).
+static float corner(float r) { return (launcher_look_home() ? r + 4 : r) * L.scale; }
 
 // The main page's one blue button: a play triangle and the label on the left, in the heading's size.
 static bool play_button(const char *label, ImVec2 size, bool enabled) {
@@ -388,7 +406,7 @@ static bool play_button(const char *label, ImVec2 size, bool enabled) {
     Hot h = hot_button("##play", size, enabled);
     ImDrawList *dl = ImGui::GetWindowDrawList();
     ImU32 fill = !enabled ? LOOK_RAISED : h.held ? LOOK_ACCENT_DOWN : mix(LOOK_ACCENT, LOOK_ACCENT_HOT, h.t);
-    ImU32 text = enabled ? IM_COL32(255, 255, 255, 255) : LOOK_OFF;
+    ImU32 text = enabled ? LOOK_ON_ACCENT : LOOK_OFF;
     dl->AddRectFilled(a, b, fill, 4 * s);
     if (h.cursor) focus_ring(a, b);
     float fs = L.head->FontSize, k = fs * 0.32f, gap = 18 * s;
@@ -515,19 +533,20 @@ static void card_end(ImU32 edge, ImU32 fill) {
     ImVec2 b(g_card.a.x + g_card.w, ImGui::GetItemRectMax().y + card_pad());
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->ChannelsSetCurrent(0);
-    dl->AddRectFilled(g_card.a, b, fill, 6 * s);
-    dl->AddRect(g_card.a, b, edge, 6 * s, 0, 1.5f * s);
+    dl->AddRectFilled(g_card.a, b, fill, corner(6));
+    dl->AddRect(g_card.a, b, edge, corner(6), 0, 1.5f * s);
     dl->ChannelsMerge();
     ImGui::SetCursorScreenPos(g_card.a);
     ImGui::Dummy(ImVec2(g_card.w, b.y - g_card.a.y));
 }
 
-// The page's one main action in the accent, white on blue as Play.
+// The page's one main action in the accent, white on blue as Play (LOOK_ON_ACCENT: dark on the home skin's dark
+// theme, whose accent is a light blue).
 static bool accent_button(const char *label, ImVec2 size = ImVec2(0, 0)) {
     ImGui::PushStyleColor(ImGuiCol_Button, col4(LOOK_ACCENT));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col4(LOOK_ACCENT_HOT));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, col4(LOOK_ACCENT_DOWN));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+    ImGui::PushStyleColor(ImGuiCol_Text, col4(LOOK_ON_ACCENT));
     bool hit = ImGui::Button(label, size);
     ImGui::PopStyleColor(4);
     return hit;
@@ -904,6 +923,27 @@ static bool state_link(const char *id, const char *text, bool ready) {
     return h.hit;
 }
 
+// Play, from any skin's main page (page_main's button, the home skin's tile, the racing skin's card).
+static void play_now(void) {
+    char state[PLAT_PATH_MAX + 32];
+    snprintf(state, sizeof state, "%s/setup-state.json", cfg_game_dir());
+    if (mods_code_changed() && L.tools && plat_file_exists(state)) {   // a set-up folder (not build/mkw)
+        // a code mod changed: the game code is built again first (generate and compile), on the files page
+        L.play_after_setup = 1;
+        L.page = PAGE_FILES;
+        setup_start(L.exe_dir, cfg_game_dir(), nullptr, -1);   // the RomFS mode is not part of this: the record's
+    } else {
+        mods_merge_sync(L.exe_dir);   // a stale .merged must not boot: usually a no-op fresh-check
+        char player[PLAT_PATH_MAX * 2];
+        launcher_player_dir(player, sizeof player);
+        if (player[0]) mods_before_play(player);
+        L.result = LAUNCHER_PLAY;
+    }
+}
+
+// The project's Discord server: the main page's mark, and what the home skin's Chat opens until the player says.
+static const char kDiscord[] = "https://discord.gg/8uYBkjQkEg";
+
 // The main page: a column on the left with the title, Play with the profile beside it, the controllers, then Settings,
 // Game files, Mods and Tools, Quit last and apart, and once after setup the desktop shortcut; the update at the upper
 // right;
@@ -948,20 +988,7 @@ static void page_main(float w, float h) {
     if (profile_chip(ImVec2(chip_w, play_h))) L.page = PAGE_PLAYERS;
     if (play || (play_test && ready)) {
         play_test = false;
-        char state[PLAT_PATH_MAX + 32];
-        snprintf(state, sizeof state, "%s/setup-state.json", cfg_game_dir());
-        if (mods_code_changed() && L.tools && plat_file_exists(state)) {   // a set-up folder (not build/mkw)
-            // a code mod changed: the game code is built again first (generate and compile), on the files page
-            L.play_after_setup = 1;
-            L.page = PAGE_FILES;
-            setup_start(L.exe_dir, cfg_game_dir(), nullptr, -1);   // the RomFS mode is not part of this: the record's
-        } else {
-            mods_merge_sync(L.exe_dir);   // a stale .merged must not boot: usually a no-op fresh-check
-            char player[PLAT_PATH_MAX * 2];
-            launcher_player_dir(player, sizeof player);
-            if (player[0]) mods_before_play(player);
-            L.result = LAUNCHER_PLAY;
-        }
+        play_now();
     }
     intro_apply(dl, v0, intro(1));
     v0 = dl->VtxBuffer.Size;
@@ -1026,7 +1053,7 @@ static void page_main(float w, float h) {
         struct {
             Brand brand;
             const char *id, *name, *url;
-        } links[] = {{BRAND_DISCORD, "##discord", "Discord", "https://discord.gg/8uYBkjQkEg"},
+        } links[] = {{BRAND_DISCORD, "##discord", "Discord", kDiscord},
                      {BRAND_GITHUB, "##github", "GitHub", github}};
         float is = roundf(34 * s), gap = 18 * s;
         float x = w - edge - 2 * is - gap, y = h - 48 * s - lh - 2 * (lh + 6 * s) - (is - lh) - 8 * s;
@@ -1059,6 +1086,85 @@ static void page_main(float w, float h) {
     intro_apply(fg, f0, intro(7));
 }
 
+// The home and racing skins' notices (launcher_home.h HomeCtx::notices), in the page's window: what page_main shows in
+// its column and at
+// its upper right (the last run's end, the update, the GPU warning, the shortcut offered), stacked w wide from (x, y)
+// on one card. The notices are this file's own, in the pages' palette, and stand over the main page's tiles (home) or
+// stripes (racing): the card under them keeps their text on one colour. Racing: the pages' navy. Home: the theme's
+// raised surface with its hairline, as a row of its pages (the palette is the theme's, so the card need not be dark).
+// It is drawn first, under them, from the size they had last frame (their height is known only once they are drawn,
+// and card_begin's draw channels do not nest).
+static void home_notices(float x, float y, float w) {
+    static ImVec2 was_a, was_b;
+    float s = L.scale, pad = 14 * s;
+    if (was_b.y > was_a.y) {
+        ImVec2 a(was_a.x - pad, was_a.y - pad), b(was_b.x + pad, was_b.y + pad);
+        bool home = launcher_look_home();
+        ImGui::GetWindowDrawList()->AddRectFilled(a, b, home ? LOOK_RAISED : LOOK_PANEL, 10 * s);
+        if (home) ImGui::GetWindowDrawList()->AddRect(a, b, LOOK_LINE, 10 * s, 0, s);
+    }
+    bool files = rt_game_present() && !files_gone();
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8 * s, 10 * s));
+    ImGui::BeginGroup();
+    float y0 = ImGui::GetCursorScreenPos().y;
+    lastrun_row(w);
+    update_card(w);
+    if (gpu_bad() && state_link("##gpu", menu_text(UI_LAUNCH_GPU_NONE), false)) L.page = PAGE_FILES;
+    if (files && ((!shortcut_asked() && !cfg_steam_started()) || steam_card)) {
+        shortcut_card(w);
+    } else if (L.shortcut_note[0]) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + w);
+        ImGui::TextColored(col4(LOOK_DIM), "%s", L.shortcut_note);
+        ImGui::PopTextWrapPos();
+    }
+    // nothing to say (the usual case): no card. An empty group's rectangle is not empty: EndGroup stretches it to the
+    // item drawn last before it (the dock's last button), which put a tall dark card over the dock
+    bool any = ImGui::GetCursorScreenPos().y > y0 + 0.5f;
+    ImGui::EndGroup();
+    ImGui::PopStyleVar();
+    if (any) was_a = ImGui::GetItemRectMin(), was_b = ImGui::GetItemRectMax();
+    else was_a = was_b = ImVec2(0, 0);
+}
+
+// The main page in a skin (MKW_LAUNCHER_SKIN: home is launcher_home.cpp, racing launcher_race.cpp): the page is drawn
+// there, and what the player chose on it is done here, as page_main does it.
+static void page_main_skin(float w, float h, bool race) {
+    bool files = rt_game_present() && !files_gone();
+    char state[160], news[160];
+    files_state_text(files, state, sizeof state);
+    snprintf(news, sizeof news, "https://github.com/%s/releases", repo());
+    HomeCtx c = {};
+    c.ren = L.ren, c.w = w, c.h = h, c.scale = L.scale;
+    c.head = L.head, c.item = L.item, c.big = L.big;
+    c.ready = files, c.exe_dir = L.exe_dir, c.player = launcher_player_name(), c.state_text = state;
+    c.news_url = news, c.chat_url = kDiscord, c.pads = L.pads;
+    c.take_focus = L.focus_main != 0, c.notices = home_notices;
+    L.focus_main = 0;
+    HomeAction act = race ? launcher_race_page(c) : launcher_home_page(c);
+    static bool play_test = getenv("MKW_LAUNCHER_PLAY") != nullptr;   // (test) once, as the tile does
+    if (play_test && files) play_test = false, act = HOME_PLAY;
+    switch (act) {
+    case HOME_PLAY:
+        if (files) play_now();
+        else L.page = PAGE_FILES;   // nothing to play yet: where the game files are set up
+        break;
+    case HOME_FILES: L.page = PAGE_FILES; break;
+    case HOME_CONTROLS:
+        settings_select(TAB_CONTROLS);
+        [[fallthrough]];
+    case HOME_SETTINGS:
+        settings_opened();
+        L.page = PAGE_SETTINGS;
+        break;
+    case HOME_MODS: L.page = PAGE_MODS; break;
+    case HOME_TOOLS: L.page = PAGE_TOOLS; break;
+    case HOME_PLAYERS: L.page = PAGE_PLAYERS; break;
+    case HOME_QUIT: L.result = LAUNCHER_QUIT; break;
+    case HOME_NONE: break;
+    }
+}
+
 static bool back_pressed(void) {
     return ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
 }
@@ -1073,16 +1179,30 @@ static void go_main(void) {
 // the space its bottom row needs.
 static float panel_begin(const char *id, UiTextId title, float w, float h, const char *note = nullptr) {
     float s = L.scale, ww = fminf(w, 1500 * s);
-    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), LOOK_PANEL);
-    ImGui::SetNextWindowPos(ImVec2(floorf((w - ww) * 0.5f), 0), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(ww, h), ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(64 * s, 44 * s));
+    ImVec2 pos(floorf((w - ww) * 0.5f), 0), size(ww, h), pad(64 * s, 44 * s);
+    ImDrawList *bg = ImGui::GetBackgroundDrawList();
+    bool race = launcher_race_on();   // its pages: the column on a slab over its backdrop, the title on a tab
+    // the home skin's: the same column between a header and a footer drawn across the window (launcher_home.h)
+    bool home = !race && launcher_look_home();
+    if (race) launcher_race_slab(bg, w, h, s, &pos, &size, &pad);
+    else bg->AddRectFilled(ImVec2(0, 0), ImVec2(w, h), LOOK_PANEL);
+    if (home) launcher_home_frame(w, s, &pos, &size, &pad);
+    ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, pad);
     ImGui::Begin(id, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                                   ImGuiWindowFlags_NoBackground);
     ImGui::PopStyleVar();
-    ImGui::PushFont(L.head);
-    ImGui::TextUnformatted(menu_text(title));
-    ImGui::PopFont();
+    if (race) {
+        launcher_race_title(bg, menu_text(title), s);
+    } else if (home) {
+        launcher_home_title(bg, w, s, menu_text(title), note);
+        note = nullptr;   // drawn with the title, at the header's right end
+    } else {
+        ImGui::PushFont(L.head);
+        ImGui::TextUnformatted(menu_text(title));
+        ImGui::PopFont();
+    }
     if (note) {   // on the title's line, at the right, in the dim colour
         ImVec2 t = ImGui::GetItemRectMin(), tb = ImGui::GetItemRectMax();
         float x = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x;
@@ -1096,10 +1216,25 @@ static float panel_begin(const char *id, UiTextId title, float w, float h, const
 }
 
 // The bottom row: the save note on the left, Back on the right. true: Back.
+// The home skin's pages say what B and A do at the lower right, as its main page does (launcher_home_foot); the
+// button stays for the mouse, at the left under the title, with the save note after it.
 static bool panel_back_row(UiTextId label = UI_LAUNCH_BACK) {
     const ImGuiStyle &st = ImGui::GetStyle();
     ImGui::Spacing();
     float y = ImGui::GetCursorPosY();
+    if (launcher_look_home()) {
+        const char *back = menu_text(label);
+        float w = ImGui::GetWindowWidth(), top = ImGui::GetCursorScreenPos().y, hgt = item_height();
+        launcher_home_foot(ImGui::GetBackgroundDrawList(), w, L.scale, top, hgt, back, menu_text(UI_MOD_OK));
+        ImGui::SetCursorScreenPos(ImVec2(launcher_home_left(w, L.scale), top));
+        bool hit = ImGui::Button(back, ImVec2(ImGui::CalcTextSize(back).x + st.FramePadding.x * 4, hgt));
+        if (!cfg_last_save_ok()) {
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(y + (hgt - ImGui::GetTextLineHeight()) * 0.5f);
+            ImGui::TextColored(col4(LOOK_BAD), "%s", menu_text(UI_MENU_SAVE_FAILED));
+        }
+        return hit;
+    }
     if (!cfg_last_save_ok()) {
         ImGui::SetCursorPosY(y + st.FramePadding.y);
         ImGui::TextColored(col4(LOOK_BAD), "%s", menu_text(UI_MENU_SAVE_FAILED));
@@ -1249,8 +1384,8 @@ static bool romfs_card(const char *id, bool on, UiTextId title, UiTextId note, f
     ImVec2 a = ImGui::GetCursorScreenPos(), b(a.x + w, a.y + hgt);
     Hot h = hot_button(id, ImVec2(w, hgt));
     ImDrawList *dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(a, b, on ? with_alpha(LOOK_ACCENT, 34) : mix(LOOK_ROW, LOOK_ROW_HOT, h.t), 4 * s);
-    dl->AddRect(a, b, on ? LOOK_ACCENT_HOT : LOOK_LINE, 4 * s, 0, on ? 2 * s : s);
+    dl->AddRectFilled(a, b, on ? with_alpha(LOOK_ACCENT, 34) : mix(LOOK_ROW, LOOK_ROW_HOT, h.t), corner(4));
+    dl->AddRect(a, b, on ? LOOK_ACCENT_HOT : LOOK_LINE, corner(4), 0, on ? 2 * s : s);
     if (h.cursor) focus_ring(a, b);
     ImVec2 c(a.x + pad + r, a.y + pad + lh * 0.5f);
     dl->AddCircle(c, r, on ? LOOK_ACCENT_HOT : LOOK_DIM, 20, 2 * s);
@@ -2222,6 +2357,7 @@ extern "C" int launcher_run(void) {
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    launcher_look_set(look_now());   // the palette first: the style and the rows below are made from it
     launcher_look_style(L.base_style);
     ui_id_check_init();
     opt_look(&launcher_look_rows);   // the settings rows in the start screen's palette, not the in-game menu's
@@ -2237,7 +2373,9 @@ extern "C" int launcher_run(void) {
         }
     }
     L.tools = setup_available(L.exe_dir);
-    if ((!rt_game_present() || files_gone()) && !L.shot_at) L.page = PAGE_FILES;
+    // MKW_LAUNCHER_MAIN=1 (test): the main page first even without the game files, to try its input by hand on a
+    // machine with no copy of the game (a shot gets there by its page; the files page's only way out is Quit then)
+    if ((!rt_game_present() || files_gone()) && !L.shot_at && !getenv("MKW_LAUNCHER_MAIN")) L.page = PAGE_FILES;
     pads_refresh();
     char state[PLAT_PATH_MAX * 3];
     snprintf(state, sizeof state, "%s/setup-state.json", cfg_game_dir());
@@ -2324,6 +2462,12 @@ extern "C" int launcher_run(void) {
         }
         int pw, ph;
         SDL_GetCurrentRenderOutputSize(L.ren, &pw, &ph);
+        // MKW_LAUNCHER_SKIN and MKW_HOME_THEME apply at once (the General tab's rows set them while its page is up):
+        // the pages' palette follows them here, and the style made from it through restyle, which a scale of 0 makes
+        // run
+        LookSet look = look_now();
+        bool racing = look == LOOK_SET_RACING, home = look == LOOK_SET_HOME_LIGHT || look == LOOK_SET_HOME_DARK;
+        if (launcher_look_set(look)) launcher_look_style(L.base_style), L.scale = 0;
         restyle(menu_look_scale((uint32_t)ph));
         if (L.steam_art || (frame == 2 && getenv("MKW_LAUNCHER_STEAM_ART"))) steam_art_draw();   // (test) as Add to Steam
         ImGui_ImplSDLRenderer3_NewFrame();
@@ -2332,13 +2476,22 @@ extern "C" int launcher_run(void) {
         io.DisplayFramebufferScale = ImVec2(1, 1);
         static const char *const kPage[] = {"main", "settings", "files", "mods", "players", "tools"};
         ui_id_check(kPage[L.page]);
+        bool script_quit = false;   // (test) MKW_LAUNCHER_INPUT: this frame's scripted input, after the back ends' own
+        const char *script_shot = launcher_script(frame, (float)pw, (float)ph, &script_quit);
         ImGui::NewFrame();
         // the intro's clock starts with the first frame of the main page, before its background: started in
         // page_main, frame 1 (the first one shown) would have the flag at full strength, gone the frame after
         if (L.page == PAGE_MAIN && L.intro_t0 <= 0) L.intro_t0 = ImGui::GetTime();
         ImDrawList *bgl = ImGui::GetBackgroundDrawList();
-        backdrop_draw(bgl, (float)pw, (float)ph, L.page == PAGE_MAIN);
-        if (L.page == PAGE_MAIN && L.intro_t0 > 0 && !L.shot_at)   // the flag: in over the intro's first 0.8 s
+        // a skin (launcher_home.h, launcher_race.h) has the main page: its own background, no flag and no intro. The
+        // racing one's backdrop stays behind its other pages and the file browser too (panel_begin and browse_draw put
+        // their slab on it), without the main page's foot; the home one's flat page colour stays behind them as well
+        bool race = L.page == PAGE_MAIN && racing;
+        bool skin = race || (L.page == PAGE_MAIN && home);
+        if (racing) launcher_race_backdrop(bgl, (float)pw, (float)ph, race && !browse_active());
+        else if (home) launcher_home_backdrop(bgl, (float)pw, (float)ph);
+        else backdrop_draw(bgl, (float)pw, (float)ph, L.page == PAGE_MAIN);
+        if (!skin && L.page == PAGE_MAIN && L.intro_t0 > 0 && !L.shot_at)   // the flag: in over the intro's first 0.8 s
             launcher_fade(bgl, (float)pw, (float)ph, LOOK_BG, L.intro_t0, 0.8f);
         if (L.page != L.shown || frame == 1) {
             if (frame > 1 && !L.shot_at) L.page_t0 = ImGui::GetTime();
@@ -2347,7 +2500,10 @@ extern "C" int launcher_run(void) {
         }
         if (browse_active()) browse_draw((float)pw, (float)ph, L.scale);   // in the page's place while it is up
         else switch (L.page) {
-        case PAGE_MAIN: page_main((float)pw, (float)ph); break;
+        case PAGE_MAIN:
+            if (skin) page_main_skin((float)pw, (float)ph, race);
+            else page_main((float)pw, (float)ph);
+            break;
         case PAGE_SETTINGS: page_settings((float)pw, (float)ph); break;
         case PAGE_FILES: page_files((float)pw, (float)ph); break;
         case PAGE_MODS: page_mods((float)pw, (float)ph); break;
@@ -2356,13 +2512,21 @@ extern "C" int launcher_run(void) {
         }
         // the page just switched to comes in from its own colour in 0.15 s, over everything drawn this frame
         if (L.page_t0 > 0 && !launcher_fade(ImGui::GetForegroundDrawList(), (float)pw, (float)ph,
-                                            L.page == PAGE_MAIN ? LOOK_BG : LOOK_PANEL, L.page_t0, 0.15f))
+                                            racing ? launcher_race_bg() : home ? launcher_home_bg() :
+                                            L.page == PAGE_MAIN ? LOOK_BG : LOOK_PANEL,
+                                            L.page_t0, 0.15f))
             L.page_t0 = 0;
         ImGui::Render();
         L.save_pending = opt_save_tick(0);
         SDL_SetRenderDrawColor(L.ren, 0, 0, 0, 255);
         SDL_RenderClear(L.ren);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), L.ren);
+        if (script_shot) {   // (test) the script's shot=<name>: <shot out>-<name>.png
+            char suffix[80];
+            snprintf(suffix, sizeof suffix, "-%s.png", script_shot);
+            save_shot(suffix);
+        }
+        if (script_quit) L.result = LAUNCHER_QUIT;
         bool setup_test = getenv("MKW_LAUNCHER_EXIT_AFTER_SETUP") && L.source[0];
         if (setup_test && setup_state().finished) {   // the page as the setup left it, then out
             save_shot("-end.png");
@@ -2383,7 +2547,8 @@ extern "C" int launcher_run(void) {
         // shown once its first frame is drawn, right before that frame is presented: shown at creation it is black
         // for as long as the start takes, and presenting to a window still hidden can wait on Wayland for a frame
         // callback that an unmapped surface never gets
-        if (frame == 1) SDL_ShowWindow(L.win);
+        // MKW_LAUNCHER_HIDDEN=1 (test): never shown, for a scripted run on a desktop somebody is working at
+        if (frame == 1 && !getenv("MKW_LAUNCHER_HIDDEN")) SDL_ShowWindow(L.win);
         SDL_RenderPresent(L.ren);
     }
     if (L.save_pending) opt_save_tick(1);
@@ -2392,6 +2557,8 @@ extern "C" int launcher_run(void) {
     ImGui::DestroyContext();
     launcher_brand_free();
     backdrop_free();
+    launcher_home_free();
+    launcher_race_free();
     for (SDL_Gamepad *&g : L.pad_open)
         if (g) SDL_CloseGamepad(g), g = nullptr;
     SDL_DestroyRenderer(L.ren);

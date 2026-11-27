@@ -10,6 +10,7 @@
 #endif
 
 #include "imgui.h"
+#include "ui/launcher/launcher_look.h"
 #include "ui/launcher/launcher_setup.h"
 #include "ui/launcher/mods.h"
 #include "ui/menu/menu_look.h"
@@ -66,7 +67,7 @@ static void mark_rebuild(const char *name) {
 // (MODS_ACK). True when the install may go on.
 int mods_risk_draw(void) {
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetFontSize() * 30);
-    ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.35f, 1), "%s", menu_text(UI_MOD_RISK));
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(LOOK_MOD_RISK), "%s", menu_text(UI_MOD_RISK));
     ImGui::PopTextWrapPos();
     const char *ack = cfg_get("MKW_MODS_ACK");
     if (ack && !strcmp(ack, "1")) return 1;

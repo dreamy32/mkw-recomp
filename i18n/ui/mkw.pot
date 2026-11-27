@@ -3027,3 +3027,89 @@ msgstr ""
 msgctxt "UI_BROWSE_UNREADABLE"
 msgid "This folder cannot be read"
 msgstr ""
+
+#. General tab of the start screen's Settings: which look the start screen has.
+msgctxt "UI_MENU_SKIN"
+msgid "Start screen look"
+msgstr ""
+
+msgctxt "UI_MENU_SKIN_DESC"
+msgid ""
+"Classic is the menu on the left. Home menu shows the game as a tile with a row of shortcuts under it, like a console's home screen. Racing is a slanted, colourful menu in the style of an arcade racing game."
+msgstr ""
+
+msgctxt "UI_MENU_SKIN_CLASSIC"
+msgid "Classic"
+msgstr ""
+
+msgctxt "UI_MENU_SKIN_HOME"
+msgid "Home menu"
+msgstr ""
+
+#. The start screen's third look: an arcade racing game's menu (slanted cards, bright colours).
+msgctxt "UI_MENU_SKIN_RACING"
+msgid "Racing"
+msgstr ""
+
+msgctxt "UI_MENU_HOME_THEME"
+msgid "Home menu theme"
+msgstr ""
+
+msgctxt "UI_MENU_HOME_THEME_DESC"
+msgid "The colours of the Home menu look."
+msgstr ""
+
+msgctxt "UI_MENU_HOME_THEME_LIGHT"
+msgid "Light"
+msgstr ""
+
+msgctxt "UI_MENU_HOME_THEME_DARK"
+msgid "Dark"
+msgstr ""
+
+#. Home menu look: a shortcut that opens a web address the player chooses (an online service, friends).
+msgctxt "UI_HOME_ONLINE"
+msgid "Online"
+msgstr ""
+
+#. Home menu look: a shortcut to a web address (a chat server).
+msgctxt "UI_HOME_CHAT"
+msgid "Chat"
+msgstr ""
+
+#. Home menu look: a shortcut to a web address (the releases, the news).
+msgctxt "UI_HOME_NEWS"
+msgid "News"
+msgstr ""
+
+#. Home menu look: a shortcut to a web address (screenshots and videos).
+msgctxt "UI_HOME_ALBUM"
+msgid "Album"
+msgstr ""
+
+#. Home menu look: opens the Controls settings.
+msgctxt "UI_HOME_CONTROLLERS"
+msgid "Controllers"
+msgstr ""
+
+#. printf format: keep every %... conversion, in the same order.
+msgctxt "UI_HOME_LINK_ASK"
+msgid "Web address for %s"
+msgstr ""
+
+msgctxt "UI_HOME_LINK_HINT"
+msgid "Leave it empty to remove the link"
+msgstr ""
+
+msgctxt "UI_HOME_LINK_BAD"
+msgid "Only http:// and https:// addresses, without spaces"
+msgstr ""
+
+msgctxt "UI_HOME_LINK_LONG"
+msgid "This address is too long"
+msgstr ""
+
+#. Home menu look: the hint beside the button that changes a shortcut's web address.
+msgctxt "UI_HOME_LINK_EDIT"
+msgid "Edit link"
+msgstr ""

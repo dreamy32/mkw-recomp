@@ -613,6 +613,14 @@ static void tab_general(float scale) {
     opt_toggle("MKW_UPDATE_CHECK", UI_MENU_UPDATE_CHECK, UI_MENU_UPDATE_CHECK_DESC);   // ui/launcher/launcher_update.cpp
     static const UiTextId start[] = {UI_MENU_AUTO, UI_MENU_START_ALWAYS, UI_MENU_START_SKIP};
     opt_choice("MKW_START_SCREEN", UI_MENU_START_SCREEN, start, 3, UI_MENU_START_SCREEN_DESC);   // launcher.cpp console_start
+    // The start screen's own look (ui/launcher/launcher_home.cpp, launcher_race.cpp), on its Settings page only: in
+    // the game the rows would change nothing the player sees until the next start.
+    if (opt_start_screen()) {
+        static const UiTextId skins[] = {UI_MENU_SKIN_CLASSIC, UI_MENU_SKIN_HOME, UI_MENU_SKIN_RACING};
+        opt_choice("MKW_LAUNCHER_SKIN", UI_MENU_SKIN, skins, 3, UI_MENU_SKIN_DESC);
+        static const UiTextId themes[] = {UI_MENU_HOME_THEME_LIGHT, UI_MENU_HOME_THEME_DARK};
+        opt_choice("MKW_HOME_THEME", UI_MENU_HOME_THEME, themes, 2, UI_MENU_HOME_THEME_DESC);
+    }
     opt_toggle("MKW_DISCORD", UI_MENU_DISCORD, UI_MENU_DISCORD_DESC);   // core/presence/presence.c
     opt_end();
 }

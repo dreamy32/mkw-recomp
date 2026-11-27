@@ -302,6 +302,15 @@ typedef enum {
     // one that cannot be listed
     UI_BROWSE_USE, UI_BROWSE_EMPTY, UI_BROWSE_UNREADABLE,
     UI_MENU_LAST_ID = UI_BROWSE_UNREADABLE,
+    // Past the range every language must have (probes/ov_probe.c probe_menu_text): the start screen's home skin
+    // (ui/launcher/launcher_home.cpp), whose texts show the English where a language has none yet.
+    // General tab, on the start screen only: its skin (RACING: ui/launcher/launcher_race.cpp) and the home skin's theme
+    UI_MENU_SKIN, UI_MENU_SKIN_DESC, UI_MENU_SKIN_CLASSIC, UI_MENU_SKIN_HOME, UI_MENU_SKIN_RACING,
+    UI_MENU_HOME_THEME, UI_MENU_HOME_THEME_DESC, UI_MENU_HOME_THEME_LIGHT, UI_MENU_HOME_THEME_DARK,
+    // the dock's links and its Controllers; a link's dialog (ASK "... %s": the item's name, HINT under the field,
+    // BAD and LONG what it refuses); EDIT the hint at the lower right
+    UI_HOME_ONLINE, UI_HOME_CHAT, UI_HOME_NEWS, UI_HOME_ALBUM, UI_HOME_CONTROLLERS,
+    UI_HOME_LINK_ASK, UI_HOME_LINK_HINT, UI_HOME_LINK_BAD, UI_HOME_LINK_LONG, UI_HOME_LINK_EDIT,
     UI_TEXT_COUNT
 } UiTextId;
 

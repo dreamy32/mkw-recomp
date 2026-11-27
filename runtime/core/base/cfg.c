@@ -127,6 +127,10 @@ static const CfgRow rows[] = {
     S("MENU_LANG", "language", "", "en|ja|fr|de|it|es|nl|pt|pt-BR|ru|zh-Hans|zh-Hant|ko|es-419|ca|gl|eu|pl|tr|uk|th", LIVE),
     S("UPDATE_CHECK", "launcher", "1", "0|1", LIVE),
     S("START_SCREEN", "launcher", "auto", "auto|always|skip", LIVE),   // ui/launcher/launcher.cpp console_start
+    // the start screen's skin (ui/launcher/launcher_home.cpp): classic is the column, home a console's home menu, whose
+    // theme is the second row; both are read each frame, so a change shows when the Settings page closes
+    S("LAUNCHER_SKIN", "launcher", "classic", "classic|home|racing", LIVE),
+    S("HOME_THEME", "launcher", "light", "light|dark", LIVE),
     S("DISCORD", "launcher", "0", "0|1", LIVE),   // Discord Rich Presence (core/presence): off by default, the player's friends see it
     S("MODS", "launcher", "", NULL, RESTART),   // the Mods page's enabled mods, comma-separated in load order; not a menu row
     S("MODS_ACK", "launcher", "0", "0|1", LIVE),   // the player ticked the Mods page's "I understand" once
@@ -209,6 +213,10 @@ static const CfgRow rows[] = {
     KS("BIND_Y", "input"),
     KS("BIND_ZL", "input"),
     KS("BIND_ZR", "input"),
+    KS("HOME_LINK_ALBUM", "launcher"),    // the home skin's dock links (launcher_home.cpp): an http(s) address each,
+    KS("HOME_LINK_CHAT", "launcher"),     // typed by the player there; unset, Chat and News have the project's own
+    KS("HOME_LINK_NEWS", "launcher"),
+    KS("HOME_LINK_ONLINE", "launcher"),
     KS("LAN_PEERS", "language"),
     KS("PLAYER", "launcher"),
     KS("SHORTCUT_ASKED", "launcher"),

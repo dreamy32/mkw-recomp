@@ -8,3 +8,6 @@ void backdrop_load(SDL_Renderer *ren, const char *exe_dir);   // splash.png next
 void backdrop_draw(ImDrawList *dl, float w, float h, bool picture);
 void backdrop_free(void);
 bool backdrop_has_picture(void);   // there is a splash.png
+// The splash alone, scaled to cover the w x h window, for a skin that puts its own veil over it (launcher_race.cpp);
+// false, and nothing drawn, when there is none
+bool backdrop_picture(ImDrawList *dl, float w, float h);

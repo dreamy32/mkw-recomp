@@ -10,6 +10,7 @@
 #include "imgui.h"
 #include "ui/launcher/launcher_browse.h"
 #include "ui/launcher/launcher_look.h"
+#include "ui/launcher/launcher_race.h"
 
 extern "C" {
 #include "cfg.h"
@@ -250,21 +251,30 @@ static void places(float row_h) {
 void browse_draw(float w, float h, float scale) {
     if (!B.open) return;
     float pad = 24 * scale, row_h = ImGui::GetFrameHeight() * 1.25f;
-    ImGui::SetNextWindowPos(ImVec2(0, 0));
-    ImGui::SetNextWindowSize(ImVec2(w, h));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
+    // The racing skin (launcher_race.h): on its slab over its backdrop, the request on its tab, as its other pages.
+    // The home skin (launcher_home.h): the request as the header's title, the buttons in the footer, as its other pages
+    bool race = launcher_race_on(), home = !race && launcher_look_home();
+    ImVec2 pos(0, 0), size(w, h), wpad(pad, pad);
+    if (race) launcher_race_slab(ImGui::GetBackgroundDrawList(), w, h, scale, &pos, &size, &wpad);
+    if (home) launcher_home_frame(w, scale, &pos, &size, &wpad);
+    ImGui::SetNextWindowPos(pos);
+    ImGui::SetNextWindowSize(size);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, wpad);
     ImGui::Begin("##browse", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoScrollbar);
+                     ImGuiWindowFlags_NoScrollbar | (race || home ? ImGuiWindowFlags_NoBackground : 0));
     ImGui::PopStyleVar();
-    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(LOOK_HEADING), "%s", B.title);
+    if (race) launcher_race_title(ImGui::GetBackgroundDrawList(), B.title, scale);
+    else if (home) launcher_home_title(ImGui::GetBackgroundDrawList(), w, scale, B.title, nullptr);
+    else ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(LOOK_HEADING), "%s", B.title);
     ImGui::PushTextWrapPos(0);
     ImGui::TextUnformatted(B.dir);
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
     places(row_h);
     ImGui::Spacing();
-    float bottom = row_h + ImGui::GetStyle().ItemSpacing.y * 2 + ImGui::GetStyle().WindowPadding.y;
+    // home: the buttons stand on the window's own bottom padding, in line with the footer's hints
+    float bottom = row_h + ImGui::GetStyle().ItemSpacing.y * 2 + (home ? 0 : ImGui::GetStyle().WindowPadding.y);
     ImGui::BeginChild("##browse_list", ImVec2(0, -bottom), ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened);
     const char *pick = nullptr;
     char picked[PATH_MAX_ + NAME_MAX_];
@@ -297,13 +307,19 @@ void browse_draw(float w, float h, float scale) {
     ImGui::EndChild();
     bool cancel = false;
     ImGui::Spacing();
+    if (home)   // B goes up a folder and, at the top, cancels
+        launcher_home_foot(ImGui::GetBackgroundDrawList(), w, scale, ImGui::GetCursorScreenPos().y, row_h,
+                           menu_text(UI_LAUNCH_BACK), menu_text(UI_MOD_OK));
     if (B.mode == BROWSE_FOLDER) {
         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::ColorConvertU32ToFloat4(LOOK_ACCENT));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::ColorConvertU32ToFloat4(LOOK_ACCENT_HOT));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::ColorConvertU32ToFloat4(LOOK_ACCENT_DOWN));
+        // the label keeps the text's colour in the classic and racing looks, as it always had here (near white on
+        // their accent); the home look's text is dark on a light page, so its label takes the accent's own
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(home ? LOOK_ON_ACCENT : LOOK_TEXT));
         if (ImGui::Button(menu_text(UI_BROWSE_USE), ImVec2(0, row_h))) snprintf(picked, sizeof picked, "%s", B.dir),
                                                                         pick = picked;
-        ImGui::PopStyleColor(3);
+        ImGui::PopStyleColor(4);
         ImGui::SameLine();
     }
     if (ImGui::Button(menu_text(UI_LAUNCH_CANCEL), ImVec2(0, row_h))) cancel = true;

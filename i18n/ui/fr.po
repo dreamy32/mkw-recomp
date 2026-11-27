@@ -3309,3 +3309,94 @@ msgstr "Rien à choisir dans ce dossier"
 msgctxt "UI_BROWSE_UNREADABLE"
 msgid "This folder cannot be read"
 msgstr "Impossible de lire ce dossier"
+
+#. General tab of the start screen's Settings: which look the start screen has.
+msgctxt "UI_MENU_SKIN"
+msgid "Start screen look"
+msgstr "Apparence de l'écran de démarrage"
+
+msgctxt "UI_MENU_SKIN_DESC"
+msgid ""
+"Classic is the menu on the left. Home menu shows the game as a tile with a row of shortcuts under "
+"it, like a console's home screen. Racing is a slanted, colourful menu in the style of an arcade "
+"racing game."
+msgstr ""
+"Classique : le menu à gauche. Menu d'accueil : le jeu en tuile, avec une rangée de raccourcis en "
+"dessous, comme l'écran d'accueil d'une console. Course : un menu incliné et coloré, dans le style "
+"d'un jeu de course d'arcade."
+
+msgctxt "UI_MENU_SKIN_CLASSIC"
+msgid "Classic"
+msgstr "Classique"
+
+msgctxt "UI_MENU_SKIN_HOME"
+msgid "Home menu"
+msgstr "Menu d'accueil"
+
+#. The start screen's third look: an arcade racing game's menu (slanted cards, bright colours).
+msgctxt "UI_MENU_SKIN_RACING"
+msgid "Racing"
+msgstr "Course"
+
+msgctxt "UI_MENU_HOME_THEME"
+msgid "Home menu theme"
+msgstr "Thème du menu d'accueil"
+
+msgctxt "UI_MENU_HOME_THEME_DESC"
+msgid "The colours of the Home menu look."
+msgstr "Les couleurs de l'apparence Menu d'accueil."
+
+msgctxt "UI_MENU_HOME_THEME_LIGHT"
+msgid "Light"
+msgstr "Clair"
+
+msgctxt "UI_MENU_HOME_THEME_DARK"
+msgid "Dark"
+msgstr "Sombre"
+
+#. Home menu look: a shortcut that opens a web address the player chooses (an online service, friends).
+msgctxt "UI_HOME_ONLINE"
+msgid "Online"
+msgstr "En ligne"
+
+#. Home menu look: a shortcut to a web address (a chat server).
+msgctxt "UI_HOME_CHAT"
+msgid "Chat"
+msgstr "Clavardage"
+
+#. Home menu look: a shortcut to a web address (the releases, the news).
+msgctxt "UI_HOME_NEWS"
+msgid "News"
+msgstr "Nouvelles"
+
+#. Home menu look: a shortcut to a web address (screenshots and videos).
+msgctxt "UI_HOME_ALBUM"
+msgid "Album"
+msgstr "Album"
+
+#. Home menu look: opens the Controls settings.
+msgctxt "UI_HOME_CONTROLLERS"
+msgid "Controllers"
+msgstr "Manettes"
+
+#. printf format: keep every %... conversion, in the same order.
+msgctxt "UI_HOME_LINK_ASK"
+msgid "Web address for %s"
+msgstr "Adresse web pour %s"
+
+msgctxt "UI_HOME_LINK_HINT"
+msgid "Leave it empty to remove the link"
+msgstr "Laissez vide pour retirer le lien"
+
+msgctxt "UI_HOME_LINK_BAD"
+msgid "Only http:// and https:// addresses, without spaces"
+msgstr "Seulement des adresses http:// ou https://, sans espaces"
+
+msgctxt "UI_HOME_LINK_LONG"
+msgid "This address is too long"
+msgstr "Cette adresse est trop longue"
+
+#. Home menu look: the hint beside the button that changes a shortcut's web address.
+msgctxt "UI_HOME_LINK_EDIT"
+msgid "Edit link"
+msgstr "Modifier le lien"

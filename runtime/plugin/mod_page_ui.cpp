@@ -23,13 +23,22 @@ extern const char rt_port_version[];
 
 static ModPageUi *volatile U;   // the page being drawn (and the last one drawn: page_setting_* from other threads)
 
-// The start screen's palette (launcher_look.h), here too so the menu's tabs look the same
-#define PAGE_HEADING IM_COL32(169, 177, 189, 255)
-#define PAGE_DIM IM_COL32(141, 150, 164, 255)
-#define PAGE_INFO IM_COL32(62, 118, 232, 255)
-#define PAGE_OK IM_COL32(91, 201, 138, 255)
-#define PAGE_WARN IM_COL32(230, 166, 74, 255)
-#define PAGE_BAD IM_COL32(240, 118, 107, 255)
+// The start screen's classic palette (launcher_look.h), here too so the menu's tabs look the same; the page's owner
+// may give other colours (ModPageUi.look), in MOD_COL_'s order
+static const unsigned kPageLook[MOD_COL_COUNT] = {
+    IM_COL32(169, 177, 189, 255), IM_COL32(141, 150, 164, 255), IM_COL32(62, 118, 232, 255),
+    IM_COL32(91, 201, 138, 255),  IM_COL32(230, 166, 74, 255),  IM_COL32(240, 118, 107, 255),
+};
+static ImU32 page_col(int i) {
+    ModPageUi *u = U;
+    return u && u->look ? u->look[i] : kPageLook[i];
+}
+#define PAGE_HEADING page_col(MOD_COL_HEADING)
+#define PAGE_DIM page_col(MOD_COL_DIM)
+#define PAGE_INFO page_col(MOD_COL_INFO)
+#define PAGE_OK page_col(MOD_COL_OK)
+#define PAGE_WARN page_col(MOD_COL_WARN)
+#define PAGE_BAD page_col(MOD_COL_BAD)
 
 // ---- the entries that are not ImGui's (any thread)
 static void page_log(const char *fmt, ...) {

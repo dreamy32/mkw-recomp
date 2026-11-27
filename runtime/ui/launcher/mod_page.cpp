@@ -10,6 +10,7 @@
 #include "imgui.h"
 
 #include "launcher_players.h"
+#include "ui/launcher/launcher_look.h"
 #include "mkw_plugin.h"
 #include "mod_page.h"
 #include "mod_page_ui.h"
@@ -94,5 +95,12 @@ extern "C" void mod_page_draw(float scale) {
     // the player the next start plays: the Profiles page may have changed it since the last frame
     snprintf(G.ui.player_name, sizeof G.ui.player_name, "%s", launcher_player_name());
     launcher_player_dir(G.ui.player_dir, sizeof G.ui.player_dir);
+    // The home look gives the page its palette's text colours (the page's own are light, for a dark page); the classic
+    // and racing looks keep the page's own, as before there was a light look. Every frame: the look changes while the
+    // page is up.
+    static unsigned look[MOD_COL_COUNT];
+    look[MOD_COL_HEADING] = LOOK_HEADING, look[MOD_COL_DIM] = LOOK_DIM, look[MOD_COL_INFO] = LOOK_ACCENT;
+    look[MOD_COL_OK] = LOOK_OK, look[MOD_COL_WARN] = LOOK_WARN, look[MOD_COL_BAD] = LOOK_BAD;
+    G.ui.look = launcher_look_home() ? look : nullptr;
     mod_page_ui_draw(&G.ui, G.fn, scale);
 }

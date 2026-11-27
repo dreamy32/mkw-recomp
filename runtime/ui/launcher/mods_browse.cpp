@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "imgui.h"
+#include "ui/launcher/launcher_look.h"
 #include "ui/launcher/launcher_setup.h"
 #include "ui/launcher/mods.h"
 #include "ui/launcher/mods_browse.h"
@@ -439,7 +440,10 @@ static void zoom_draw(void) {
     char count[16];
     snprintf(count, sizeof count, "%d / %d", Z.at + 1, Z.n);
     ImGui::SetCursorPos(ImVec2(vp->Size.x / 2 - ImGui::CalcTextSize(count).x / 2, vp->Size.y - bw));
-    if (Z.at >= 0) ImGui::TextUnformatted(count);
+    // on the black veil, not on the page: light in every look (the home skin's light theme has dark text)
+    if (Z.at >= 0) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(launcher_look_home() ? IM_COL32(240, 240, 240, 255)
+                                                                                           : LOOK_TEXT),
+                                      "%s", count);
     ImGui::End();
     ImGui::PopStyleColor();
 }
@@ -655,7 +659,7 @@ int mods_browse_draw(const char *exe_dir, SDL_Renderer *ren) {
     } else if (finished < 0 && error[0]) {
         char msg[400];
         snprintf(msg, sizeof msg, menu_text(UI_GB_ERROR), error);
-        ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.35f, 1), "%s", msg);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(LOOK_MOD_BAD), "%s", msg);
     } else if (total > 0) {
         int pages = (total + 19) / 20;   // gamebanana.py's PER_PAGE
         ImGui::BeginDisabled(running || page <= 1);
